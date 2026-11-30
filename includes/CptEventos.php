@@ -159,7 +159,7 @@ class CptEventos
     }
 
     /**
-     * Agrega el enlace rápido para abrir cualquier evento en el Constructor Visual 
+     * Agrega el enlace rápido para abrir cualquier evento en el Constructor Visual
      *
      * @param array<string, string> $actions Acciones de la fila.
      * @param WP_Post               $post    Instancia del evento.
