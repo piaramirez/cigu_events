@@ -1,0 +1,21 @@
+{
+    "name": "sistemascigu/cigu-events",
+    "description": "Plugin de gestión de eventos para CIGU",
+    "type": "wordpress-plugin",
+    "autoload": {
+        "psr-4": {
+            "CiguEvents\\": "includes/"
+        }
+    },
+    "scripts": {
+        "lint": "phpcs",
+        "lint:fix": "phpcbf",
+        "analyse": "phpstan analyse"
+    },
+    "require-dev": {
+        "squizlabs/php_codesniffer": "^4.0",
+        "phpstan/phpstan": "^2.3",
+        "szepeviktor/phpstan-wordpress": "^2.0"
+    }
+}
+    

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<ruleset name ="CIGU Events PSR 12">
+    <description>Estándares PSR-12 compatibles con windows y linux </description>
+    <file>cigu-events.php</file>
+    <file>includes</file>
+    <rule ref="PSR12">
+        <exclude name="Generic.Files.LineEndings.InvalidEOLChar"/>
+    </rule>
+</ruleset>
