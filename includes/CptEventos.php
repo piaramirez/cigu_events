@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace CiguEvents;
 
 //Es como un "paquete" con los datos de un post que WordPress te entrega para que trabajes cómodo.
-use WP__Post;
+use WP_Post;
 
 /**
  * Gestiona el registro de los CPTs (custom post type o tipo de contenido persoalziado)
@@ -156,5 +156,25 @@ class CptEventos
             $orgId = (int) get_post_meta($postId, '_EventOrganizerID', true);
             echo $orgId > 0 ? esc_html(get_the_title($orgId)) : '—';
         }
+    }
+
+    /**
+     * Agrega el enlace rápido para abrir cualquier evento en el Constructor Visual 
+     *
+     * @param array<string, string> $actions Acciones de la fila.
+     * @param WP_Post               $post    Instancia del evento.
+     * @return array<string, string>
+     */
+    public function addBuilderRowAction(array $actions, WP_Post $post): array
+    {
+        if ('tribe_events' === $post->post_type) {
+            $url = admin_url('edit.php?post_type=tribe_events&page=cigu-events-builder&event_id=' . $post->ID);
+            $actions['cigu_builder'] = sprintf(
+                '<a href="%s" style="font-weight:700;color:#312658;">%s</a>',
+                esc_url($url),
+                esc_html__('✨ Abrir en Builder Visual', 'cigu-events')
+            );
+        }
+        return $actions;
     }
 }
