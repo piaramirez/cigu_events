@@ -130,4 +130,31 @@ class CptEventos
             'date'              => $columns['date'] ?? __('Fecha', 'cigu-events'),
         ];
     }
+
+    /**
+     * Imprime el contenido de cada columna personalizada leyendo los metadaos migrados.
+     *
+     * @param string $column Identificador de la columna
+     * @param int $postId Id evento actual
+     * @return void
+     */
+    public function fillCustomColumns(string $column, int $postId): void
+    {
+        if ('cigu_event_date' === $column) {
+            $start =  get_post_meta($postId, '_EventStartDate', true);
+            if (is_string($start) && '' !== $start) {
+                $timestamp = strtotime($start);
+                $formatted = false !== $timestamp ? date_i18n('d M Y - H:i', $timestamp) : $start;
+                echo '<strong>' . esc_html($formatted) . ' hrs</strong>';
+            } else {
+                echo '—';
+            }
+        } elseif ('cigu_venue' === $column) {
+            $venueId = (int) get_post_meta($postId, '_EventVenueID', true);
+            echo $venueId > 0 ? esc_html(get_the_title($venueId)) : '—';
+        } elseif ('cigu_organizer' === $column) {
+            $orgId = (int) get_post_meta($postId, '_EventOrganizerID', true);
+            echo $orgId > 0 ? esc_html(get_the_title($orgId)) : '—';
+        }
+    }
 }
