@@ -298,4 +298,415 @@ class EventBuilder
 
         wp_mail($to, $subject, $message);
     }
+
+    /**
+     * Extrae los datos de un evento existente o devuelve los valores iniciales en Borrador.
+     *
+     * @param int $eventId ID del evento.
+     * @return array<string, mixed>
+    */
+    private function getEventData(int $eventId): array
+    {
+        $data = [
+            'title'       => '',
+            'desc'        => '',
+            'statusKey'   => 'draft',
+            'statusLabel' => 'Borrador',
+            'creatorName' => wp_get_current_user()->display_name,
+            'dd'          => '',
+            'mm'          => '',
+            'yyyy'        => '',
+            'time'        => '',
+            'venueId'     => 0,
+            'organizerId' => 0,
+            'eventUrl'    => '',
+            'imageId'     => 0,
+            'imageUrl'    => '',
+        ];
+
+        if ($eventId <= 0) {
+            return $data;
+        }
+
+        $post = get_post($eventId);
+        if (!$post instanceof WP_Post || 'tribe_events' !== $post->post_type) {
+            return $data;
+        }
+
+        $statusLabels = [
+            'draft'         => 'Borrador',
+            'pending'       => 'Pendiente',
+            'publish'       => 'Aprobado',
+            'cigu_rejected' => 'Rechazado',
+        ];
+
+        $author              = get_userdata((int) $post->post_author);
+        $data['title']       = $post->post_title;
+        $data['desc']        = $post->post_content;
+        $data['statusKey']   = $post->post_status;
+        $data['statusLabel'] = $statusLabels[$post->post_status] ?? $post->post_status;
+        $data['creatorName'] = false !== $author ? $author->display_name : $data['creatorName'];
+
+        $startDate = get_post_meta($eventId, '_EventStartDate', true);
+        if (is_string($startDate) && '' !== $startDate) {
+            $ts = strtotime($startDate);
+            if (false !== $ts) {
+                $data['dd']   = gmdate('d', $ts);
+                $data['mm']   = gmdate('m', $ts);
+                $data['yyyy'] = gmdate('Y', $ts);
+                $data['time'] = gmdate('H:i', $ts);
+            }
+        }
+
+        $data['venueId']     = (int) get_post_meta($eventId, '_EventVenueID', true);
+        $data['organizerId'] = (int) get_post_meta($eventId, '_EventOrganizerID', true);
+        $rawUrl              = get_post_meta($eventId, '_EventURL', true);
+        $data['eventUrl']    = is_string($rawUrl) ? $rawUrl : '';
+        $data['imageId']     = (int) get_post_thumbnail_id($eventId);
+        $imgUrl              = $data['imageId'] > 0
+            ? wp_get_attachment_image_url($data['imageId'], 'large')
+            : false;
+        $data['imageUrl']    = is_string($imgUrl) ? $imgUrl : '';
+
+        return $data;
+    }
+     /**
+     * Renderiza la pantalla completa del Constructor Visual
+     *
+     * @return void
+     */
+    public function renderBuilderPage(): void
+    {
+        $eventId    = isset($_GET['event_id']) ? absint($_GET['event_id']) : 0;
+        $ev         = $this->getEventData($eventId);
+        $fixedEmail = $this->getFixedAdminEmail();
+        $isAdmin    = current_user_can('manage_options');
+
+        $venues = get_posts(
+            [
+                'post_type'      => 'tribe_venue',
+                'posts_per_page' => 250,
+                'post_status'    => ['publish', 'draft'],
+                'orderby'        => 'title',
+                'order'          => 'ASC',
+            ]
+        );
+
+        $organizers = get_posts(
+            [
+                'post_type'      => 'tribe_organizer',
+                'posts_per_page' => 250,
+                'post_status'    => ['publish', 'draft'],
+                'orderby'        => 'title',
+                'order'          => 'ASC',
+            ]
+        );
+
+        $bgStyle = '' !== $ev['imageUrl']
+            ? 'background-image:url(' . esc_url((string) $ev['imageUrl']) . ');'
+            : '';
+        ?>
+        <div class="wrap cigu-builder-wrap">
+            <?php if (isset($_GET['saved'])) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p>
+                        <strong>¡Evento guardado correctamente!</strong>
+                        Estado actual: <?php echo esc_html((string) $ev['statusLabel']); ?>.
+                    </p>
+                </div>
+            <?php endif; ?>
+
+            <div class="cigu-builder-layout">
+                <!-- LIVE PREVIEW -->
+                <div class="cigu-preview-column">
+                    <div class="cigu-preview-card">
+                        <button type="button" class="cigu-preview-heart" aria-label="Destacado">
+                            <span class="dashicons dashicons-heart"></span>
+                        </button>
+
+                        <div
+                            class="cigu-preview-image"
+                            id="previewImageBox"
+                            style="<?php echo esc_attr($bgStyle); ?>"
+                        >
+                            <?php if ('' === $ev['imageUrl']) : ?>
+                                <div class="cigu-preview-placeholder" id="previewPlaceholder">
+                                    <span class="dashicons dashicons-format-image"></span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="cigu-preview-body">
+                            <div class="cigu-preview-date" id="previewDate">
+                                DD/MM/YYYY | --:-- hrs
+                            </div>
+                            <h3 class="cigu-preview-title" id="previewTitle">
+                                ¿Cómo se llama el evento?
+                            </h3>
+                            <div class="cigu-preview-meta">
+                                <p>
+                                    <strong> Lugar:</strong>
+                                    <span id="previewVenue">Por definir</span>
+                                </p>
+                                <p>
+                                    <strong> Participa:</strong>
+                                    <span id="previewOrganizer">Por definir</span>
+                                </p>
+                            </div>
+                            <p class="cigu-preview-desc" id="previewDesc">
+                                Cuéntanos sobre el evento...
+                            </p>
+                            <a href="#" class="cigu-preview-link" id="previewUrl" target="_blank">
+                                Más información →
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!--  FORMULARIO CREA EL EVENTO -->
+                <div class="cigu-form-column">
+                    <form method="post" action="" id="ciguBuilderForm">
+                        <?php wp_nonce_field('cigu_save_builder_event', 'cigu_builder_nonce'); ?>
+                        <input
+                            type="hidden"
+                            name="event_id"
+                            value="<?php echo esc_attr((string) $eventId); ?>"
+                        >
+                        <input
+                            type="hidden"
+                            name="cigu_submit_action"
+                            id="ciguSubmitAction"
+                            value="draft"
+                        >
+                        <input
+                            type="hidden"
+                            name="ev_image_id"
+                            id="evImageId"
+                            value="<?php echo esc_attr((string) $ev['imageId']); ?>"
+                        >
+
+                        <div class="cigu-form-header">
+                            <h2>Crea el evento:</h2>
+                            <div class="cigu-creator-info">
+                                <span class="cigu-creator-name">
+                                    <?php echo esc_html((string) $ev['creatorName']); ?>
+                                </span>
+                                <span
+                                    class="cigu-status-badge status-<?php echo esc_attr((string) $ev['statusKey']); ?>"
+                                >
+                                    <?php echo esc_html((string) $ev['statusLabel']); ?>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!--DATOS PRINCIPALES -->
+                        <div class="cigu-field-group">
+                            <label for="evTitle">Título:</label>
+                            <input
+                                type="text"
+                                id="evTitle"
+                                name="ev_title"
+                                value="<?php echo esc_attr((string) $ev['title']); ?>"
+                                placeholder="¿Cómo se llama el evento?"
+                                required
+                            >
+                        </div>
+
+                        <div class="cigu-row-2col">
+                            <div class="cigu-field-group">
+                                <label>¿Qué día es?</label>
+                                <div class="cigu-date-inputs">
+                                    <input
+                                        type="number"
+                                        id="evDd"
+                                        name="ev_dd"
+                                        value="<?php echo esc_attr((string) $ev['dd']); ?>"
+                                        placeholder="DD"
+                                        min="1"
+                                        max="31"
+                                    >
+                                    <input
+                                        type="number"
+                                        id="evMm"
+                                        name="ev_mm"
+                                        value="<?php echo esc_attr((string) $ev['mm']); ?>"
+                                        placeholder="MM"
+                                        min="1"
+                                        max="12"
+                                    >
+                                    <input
+                                        type="number"
+                                        id="evYyyy"
+                                        name="ev_yyyy"
+                                        value="<?php echo esc_attr((string) $ev['yyyy']); ?>"
+                                        placeholder="YYYY"
+                                        min="2020"
+                                        max="2035"
+                                    >
+                                </div>
+                            </div>
+
+                            <div class="cigu-field-group">
+                                <label for="evVenue">¿Dónde será?</label>
+                                <select id="evVenue" name="ev_venue_id">
+                                    <option value="">Elige un Lugar</option>
+                                    <option value="__new__"> Agregar nuevo lugar...</option>
+                                    <?php foreach ($venues as $venue) : ?>
+                                    <option
+                                        value="<?php echo esc_attr((string) $venue->ID); ?>"
+                                        <?php selected((int) $ev['venueId'], $venue->ID); ?>
+                                    >
+                                        <?php echo esc_html($venue->post_title); ?>
+                                    </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input
+                                    type="text"
+                                    id="evNewVenue"
+                                    name="ev_new_venue"
+                                    class="cigu-new-inline"
+                                    placeholder="Escribe el nombre del nuevo lugar"
+                                    style="display:none;margin-top:6px;"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="cigu-row-2col">
+                            <div class="cigu-field-group">
+                                <label for="evTime">¿Qué horario será?</label>
+                                <input
+                                    type="time"
+                                    id="evTime"
+                                    name="ev_time"
+                                    value="<?php echo esc_attr((string) $ev['time']); ?>"
+                                >
+                            </div>
+
+                            <div class="cigu-field-group">
+                                <label for="evOrganizer">¿Quién participa?</label>
+                                <select id="evOrganizer" name="ev_organizer_id">
+                                    <option value="">Elige al creador</option>
+                                    <option value="__new__"> Agregar nuevo participante...</option>
+                                    <?php foreach ($organizers as $org) : ?>
+                                        <option
+                                            value="<?php echo esc_attr((string) $org->ID); ?>"
+                                            <?php selected((int) $ev['organizerId'], $org->ID); ?>
+                                        >
+                                            <?php echo esc_html($org->post_title); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input
+                                    type="text"
+                                    id="evNewOrganizer"
+                                    name="ev_new_organizer"
+                                    class="cigu-new-inline"
+                                    placeholder="Escribe el nombre del participante"
+                                    style="display:none;margin-top:6px;"
+                                >
+                            </div>
+                        </div>
+
+                        <!-- DESPLEGAR DETALLES ADICIONALES -->
+                        <button type="button" id="btnToggleStep2" class="cigu-btn-dark">
+                            Crear (Continuar con URL, Imagen y Descripción) ↓
+                        </button>
+
+                        <!-- PASO 2 DESPLEGABLE -->
+                        <div
+                            id="ciguStep2Box"
+                            class="cigu-step2-box <?php echo $eventId > 0 ? 'is-open' : ''; ?>"
+                        >
+                            <div class="cigu-row-url-img">
+                                <div class="cigu-field-group" style="flex:1;">
+                                    <label for="evUrl">¿Tiene URL?</label>
+                                    <input
+                                        type="url"
+                                        id="evUrl"
+                                        name="ev_url"
+                                        value="<?php echo esc_attr((string) $ev['eventUrl']); ?>"
+                                        placeholder="¿Cuál es? (https://...)"
+                                    >
+                                </div>
+                                <div class="cigu-field-group">
+                                    <label>Agrega una img</label>
+                                    <button type="button" id="btnUploadImg" class="cigu-btn-img">
+                                        Img
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="cigu-field-group">
+                                <label for="evDesc">Descripción:</label>
+                                <textarea
+                                    id="evDesc"
+                                    name="ev_desc"
+                                    rows="5"
+                                    placeholder="Cuéntanos sobre el evento"
+                                ><?php echo esc_textarea(wp_strip_all_tags((string) $ev['desc'])); ?></textarea>
+                            </div>
+
+                            <div class="cigu-actions-footer">
+                                <button
+                                    type="submit"
+                                    class="cigu-btn-draft"
+                                    data-action="draft"
+                                >
+                                    Guardar Borrador
+                                </button>
+                                <button
+                                    type="submit"
+                                    class="cigu-btn-dark"
+                                    style="margin:0;"
+                                    data-action="send_review"
+                                >
+                                    Crear y Notificar
+                                </button>
+                            </div>
+
+                            <!-- AVISO Y ÁREA DE ADMINISTRADORA -->
+                            <div class="cigu-notice-box">
+                                <p>
+                                    El evento se mantiene en <strong>Borrador / Pendiente</strong>
+                                    hasta que es aceptado por la persona administradora.
+                                </p>
+
+                                <?php if ($isAdmin) : ?>
+                                    <div class="cigu-field-group" style="margin-top:10px;">
+                                        <label for="fixedAdminEmail">
+                                            Correo fijo de notificación (Administradora):
+                                        </label>
+                                        <input
+                                            type="email"
+                                            id="fixedAdminEmail"
+                                            name="fixed_admin_email"
+                                            value="<?php echo esc_attr($fixedEmail); ?>"
+                                        >
+                                    </div>
+
+                                    <div class="cigu-actions-footer" style="margin-top:10px;">
+                                        <button
+                                            type="submit"
+                                            class="cigu-btn-reject"
+                                            data-action="reject"
+                                        >
+                                            Rechazar Evento
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            class="cigu-btn-approve"
+                                            data-action="approve"
+                                        >
+                                            Aprobar y Publicar
+                                        </button>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
 }
