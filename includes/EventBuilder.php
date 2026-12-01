@@ -281,5 +281,21 @@ class EventBuilder
      */
     private function notifyPendingEvent(int $eventId, string $title, string $startDate): void
     {
+        $to         = $this->getFixedAdminEmail();
+        $creator    = wp_get_current_user()->display_name;
+        $url        =  admin_url(
+            'edit.php?post_type=tribe_events&page=cigu-events-builder&event_id=' . $eventId
+        );
+        $subject = sprintf('[CIGU Eventos] Nuevo evento pendiente: %s', $title);
+        $message = sprintf(
+            "Hola Administradora,\n\n%s ha creado el evento \"%s\" para la fecha %s.\n\n"
+            . "Revisa la vista previa y aprueba o rechaza el evento aquí:\n%s",
+            $creator,
+            $title,
+            $startDate,
+            $url
+        );
+
+        wp_mail($to, $subject, $message);
     }
 }
