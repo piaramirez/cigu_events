@@ -1,0 +1,2 @@
+composer run-script lint
+composer run-script analyse

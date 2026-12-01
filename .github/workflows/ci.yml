@@ -1,0 +1,36 @@
+name: CI - Plugin CIGU Events (PSR-12 & PHPStan)
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  quality-checks:
+    name: Validar PSR-4, PSR-12 y PHPStan Nivel 5
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: 2. Configurar PHP 8.3 y Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: 3. Instalar dependencias de Composer (PHPCS y PHPStan)
+        run: composer install --no-interaction --prefer-dist
+
+      - name: 4. Verificar sintaxis PHP (php -l)
+        run: |
+          find . -type f -name "*.php" -not -path "./vendor/*" -not -path "./node_modules/*" -print0 | xargs -0 -n1 -P4 php -l
+
+      - name: 5. Ejecutar Linter PSR-12 (composer lint)
+        run: composer run-script lint
+
+      - name: 6. Ejecutar Analisis Estatico PHPStan Nivel 5 (composer analyse)
+        run: composer run-script analyse
