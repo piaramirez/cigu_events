@@ -217,7 +217,7 @@ class EventBuilder
             : '10:00';
 
         $timeFull       = 5 === strlen($time) ? $time . ':00' : $time;
-        $startDateTime  = "{$yyyy}--{$mm}--{$dd} {$timeFull}";
+        $startDateTime = "{$yyyy}-{$mm}-{$dd} {$timeFull}";
         update_post_meta($eventId, '_EventStartDate', $startDateTime);
 
         //Usar existente o cerar tribe_venue

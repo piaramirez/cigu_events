@@ -123,8 +123,8 @@ class CptEventos
         return[
             'cb' => $columns['cb'] ?? '',
             'title'             => __('Título del evento', 'cigu-events'),
-            'cigu_events_date'  => __('Fecha y hora', 'cigu-events'),
-            'cugu_venue'        => __('Lugar o sede', 'cigu-events'),
+            'cigu_event_date'   => __('Fecha y hora', 'cigu-events'),
+            'cigu_venue'        => __('Lugar o sede', 'cigu-events'),
             'cigu_organizer'    => __('Participa', 'cigu-events'),
             'author'            => __('Creado por', 'cigu-events'),
             'date'              => $columns['date'] ?? __('Fecha', 'cigu-events'),
