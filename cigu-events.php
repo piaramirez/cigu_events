@@ -33,5 +33,8 @@ add_action(
 
         $shortcodes = new Shortcodes();
         $shortcodes->register();
+
+        $builder = new EventBuilder();
+        $builder->register();
     }
 );
